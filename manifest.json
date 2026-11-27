@@ -1,7 +1,7 @@
 {
-  "name": "Jauge — humeur du jour",
-  "short_name": "Jauge",
-  "description": "Note tes moments du jour et vois ton humeur évoluer.",
+  "name": "Bulle",
+  "short_name": "Bulle",
+  "description": "Tes petites apps du quotidien, à commencer par ton humeur du jour.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

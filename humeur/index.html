@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#eef5f3">
+  <title>Énergie</title>
+  <link rel="manifest" href="../manifest.json">
+  <link rel="icon" href="../icon.svg">
+  <!-- iPhone : icône d'écran d'accueil + ouverture en plein écran, sans barre Safari -->
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Énergie">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=pally@400,500,700&display=swap">
+  <style>
+    :root {
+      --h: 182; /* teinte pilotée par le pourcentage : 225 bleu (0 %) → 140 vert (100 %) */
+      --bg: hsl(var(--h) 30% 95%); --ink: #1c1b1f; --soft: #7d7982;
+      --glass: rgba(255,255,255,.45); --pos: #2f9a68; --neg: #d9533c; --mark: #ffe14d;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+      --ease: cubic-bezier(.32,.72,0,1);
+      --spring: cubic-bezier(.34,1.56,.64,1);
+    }
+    * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      min-height: 100dvh; background: var(--bg); color: var(--ink);
+      font: 16px/1.4 Pally, ui-rounded, -apple-system, system-ui, sans-serif;
+      padding: 0 16px;
+      user-select: none; -webkit-user-select: none; overflow-x: hidden;
+    }
+    body::after { /* grain */
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 10; opacity: .18; mix-blend-mode: multiply;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; filter: blur(80px); }
+    .ambient i { position: absolute; border-radius: 50%; opacity: .55; }
+    .ambient i:nth-child(1) { width: 70vmax; height: 70vmax; left: -30vmax; bottom: -35vmax; background: hsl(calc(var(--h) + 20) 75% 84%); }
+    .ambient i:nth-child(2) { width: 60vmax; height: 60vmax; right: -30vmax; top: 30vh; background: hsl(calc(var(--h) - 20) 70% 86%); }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+    /* ---------- Humeur : halo + chiffres en points + règle ---------- */
+    #gauge {
+      position: fixed; top: env(safe-area-inset-top); left: 50%; z-index: 3; width: min(100vw, 400px); height: 400px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transform-origin: 50% 0; transform: translateX(-50%) scale(var(--g, 1));
+      outline: none;
+    }
+    /* voile flou progressif sous la jauge : les cartes s'y fondent en défilant */
+    .veil {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 2; height: calc(var(--gh, 400px) + 70px); pointer-events: none;
+      background: linear-gradient(var(--bg) 20%, hsl(var(--h) 30% 95% / .6) 70%, transparent);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      -webkit-mask-image: linear-gradient(#000 calc(100% - 90px), transparent); mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
+    }
+    .halo {
+      position: absolute; left: 50%; top: 40%; width: 600px; height: 600px; margin: -300px 0 0 -300px;
+      border-radius: 50%; pointer-events: none; z-index: -1;
+      background: radial-gradient(circle,
+        hsl(var(--h) 70% 80% / .8) 0%, hsl(var(--h) 65% 83% / .5) 26%,
+        hsl(calc(var(--h) - 12) 55% 88% / .25) 50%, transparent 72%);
+      filter: blur(24px);
+      transform: scale(var(--s, 1)); transition: transform .6s var(--spring);
+    }
+    .halo::after { /* respiration */
+      content: ""; position: absolute; inset: 0; border-radius: 50%;
+      background: radial-gradient(circle, transparent 18%, hsl(var(--h) 70% 78% / .22) 34%, transparent 56%);
+      animation: breathe 5s ease-in-out infinite;
+    }
+    @keyframes breathe { 0%, 100% { transform: scale(.92); opacity: .5; } 50% { transform: scale(1.08); opacity: 1; } }
+    .pulse { animation: pulse .7s var(--ease); }
+    @keyframes pulse { 30% { filter: blur(24px) brightness(1.06) saturate(1.15); } }
+
+    /* Bonhomme central : le même que dans les entrées, en grand */
+    #bigface { margin-top: -10px; transition: transform .5s var(--spring); }
+    #bigface .face { --w: 150px; }
+    #bigface .face svg * { stroke-width: 2.2; }
+    #bigface .face.swap { animation: jelly .6s var(--ease); }
+    #spoons { display: flex; gap: 6px; margin-top: 10px; }
+    #spoons i { width: 9px; height: 9px; border-radius: 50%; background: rgba(28,27,31,.12); transform: scale(.7); transition: background .3s, transform .45s var(--spring); }
+    #spoons i.on { background: hsl(var(--h) 55% 45%); transform: scale(1); box-shadow: 0 0 6px hsl(var(--h) 70% 60% / .6); }
+    #treat {
+      margin-top: 14px; padding: 9px 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); cursor: pointer;
+      border: 0; background: rgba(255,255,255,.75); box-shadow: 0 6px 18px rgba(0,0,0,.06); animation: rise .6s var(--spring);
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+    .unit { margin-top: 12px; color: var(--ink); opacity: .7; font-size: 17px; letter-spacing: .02em; min-height: 24px; transition: opacity .25s; }
+
+    #when { position: absolute; bottom: 6px; font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); transition: opacity .3s; }
+
+    /* ---------- Bouton principal ---------- */
+    .primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 52px; padding: 0 26px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,.16); transition: transform .2s var(--spring);
+    }
+    .primary:active { transform: scale(.94); }
+    .primary svg { width: 16px; }
+    .round { width: 60px; height: 60px; padding: 0; }
+    .round svg { width: 22px; transition: transform .4s var(--spring); }
+    .round:hover svg { transform: rotate(90deg); }
+    #add { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 4; margin-left: -30px; }
+    #top {
+      position: fixed; right: 18px; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 4;
+      width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255,255,255,.75); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 20px rgba(0,0,0,.1), inset 0 0 0 1px rgba(255,255,255,.8);
+      opacity: 0; transform: translateY(20px) scale(.6); pointer-events: none; transition: .45s var(--spring);
+    }
+    #top.show { opacity: 1; transform: none; pointer-events: auto; }
+    #top svg { width: 18px; }
+
+    /* ---------- Timeline ---------- */
+    #history {
+      position: relative; max-width: 420px; margin: 0 auto;
+      padding: 430px 0 calc(70vh); /* place pour la jauge en haut, et pour remonter le temps jusqu'à la 1re entrée */
+    }
+    #history::before { /* ligne centrale */
+      content: ""; position: absolute; left: 50%; top: 410px; bottom: 30vh; width: 2px; margin-left: -1px; border-radius: 1px;
+      background: linear-gradient(transparent, rgba(28,27,31,.14) 60px, rgba(28,27,31,.14) calc(100% - 120px), transparent);
+    }
+    .day {
+      position: relative; z-index: 1; width: max-content; margin: 26px auto 18px; padding: 6px 12px; border-radius: 999px;
+      font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft);
+      background: var(--bg); box-shadow: inset 0 0 0 1px rgba(28,27,31,.08);
+    }
+    .item { display: flex; justify-content: center; margin: 14px 0; }
+    .item .dot { display: none; }
+    .item .card { max-width: 82%; }
+
+    /* Carte « blob » : forme molle qui ondule, tache de couleur floue dedans */
+    .card {
+      position: relative; isolation: isolate; overflow: hidden; max-width: 100%; cursor: pointer;
+      padding: 14px 18px; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere;
+      border-radius: 28px 22px 30px 20px / 22px 30px 20px 28px;
+      background: hsl(var(--h) 40% 99% / .55); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), 0 6px 20px rgba(28,27,31,.04);
+      animation: morph 9s ease-in-out infinite alternate;
+      opacity: 0; transform: translateY(22px) scale(.85); filter: blur(6px);
+      transition: opacity .6s ease, transform .8s var(--spring), filter .6s ease;
+    }
+    @keyframes morph {
+      33% { border-radius: 20px 30px 22px 28px / 30px 20px 28px 22px; }
+      66% { border-radius: 30px 20px 26px 24px / 24px 26px 22px 30px; }
+      100% { border-radius: 22px 28px 20px 30px / 28px 22px 30px 20px; }
+    }
+    .card.in { opacity: 1; transform: none; filter: none; }
+    .card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .card .face { --w: 26px; flex: none; animation-duration: 4s; }
+    .card .face svg * { stroke-width: 3.2; }
+    .item.active .card.in { transform: scale(1.06); }
+    .card::before { /* tache de couleur : vert si positif, rouge si négatif */
+      content: ""; position: absolute; z-index: -1; width: 140%; aspect-ratio: 1; left: -20%; top: -70%; border-radius: 50%;
+      background: radial-gradient(circle, hsl(var(--c) / .55), transparent 62%); filter: blur(6px); opacity: .45;
+      animation: drift 7s ease-in-out infinite alternate; transition: opacity .5s;
+    }
+    
+    .item.active .card::before { opacity: .9; }
+    @keyframes drift { to { transform: translate(18%, 30%) scale(1.2); } }
+    .card.new { animation: morph 9s ease-in-out infinite alternate, blobin .9s var(--spring); }
+    @keyframes blobin { 0% { border-radius: 50%; transform: scale(.3); } 60% { border-radius: 40% 60% 45% 55%; } }
+    .undo { display: none; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500; }
+    .card.armed .undo { display: block; }
+
+    /* Squelettes quand l'historique est vide */
+    .sk { display: block; height: 12px; border-radius: 6px; background: rgba(28,27,31,.07); position: relative; overflow: hidden; }
+    .sk::after {
+      content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
+      animation: shimmer 1.6s ease-in-out infinite;
+    }
+    @keyframes shimmer { to { transform: translateX(100%); } }
+    .skeleton .card { opacity: 1; transform: none; filter: none; cursor: default; }
+    .skeleton .card::before { display: none; }
+    .pos { color: var(--pos); } .neg { color: var(--neg); }
+
+    /* ---------- Panneau bas ---------- */
+    dialog {
+      position: fixed; inset: auto 0 0 0; margin: 0 auto; max-height: none;
+      width: 100%; max-width: 460px; border: 0; color: var(--ink);
+      padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0;
+      background: hsl(var(--h) 30% 97% / .9); backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+      box-shadow: 0 -10px 40px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.7);
+    }
+    dialog[open] { animation: up .4s var(--ease); }
+    @keyframes up { from { transform: translateY(100%); } }
+    dialog::backdrop { background: rgba(28,27,31,.18); }
+    .grab { width: 36px; height: 5px; border-radius: 3px; background: rgba(28,27,31,.15); margin: 0 auto 18px; }
+    form { display: flex; flex-direction: column; gap: 18px; }
+    input[type=text] {
+      font: inherit; font-size: 17px; color: inherit; outline: none; width: 100%; text-align: center;
+      background: rgba(255,255,255,.7); border: 1px solid transparent; border-radius: 16px; padding: 15px 16px;
+      user-select: text; -webkit-user-select: text;
+    }
+    input[type=text]:focus { border-color: rgba(28,27,31,.2); }
+    input[type=text]::placeholder { color: var(--soft); }
+
+    /* Visages : petites formes molles qui ondulent */
+    .moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px 0 4px; }
+    .mood { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; font-size: 13px; color: var(--soft); }
+    .mood small { margin-top: -4px; font: 500 11px var(--mono); opacity: .8; }
+    .face {
+      --w: 62px; width: var(--w); height: calc(var(--w) * .92); display: grid; place-items: center;
+      background: radial-gradient(circle at 32% 28%, var(--g1), var(--g2) 50%, var(--g3) 100%);
+      box-shadow: 0 8px 18px -6px var(--g3), inset 0 2px 6px rgba(255,255,255,.55), inset 0 -6px 12px color-mix(in srgb, var(--g3) 40%, transparent);
+      border-radius: var(--br); animation: wobble 3.2s ease-in-out infinite alternate; animation-delay: var(--d, 0s);
+      transition: transform .35s var(--spring);
+    }
+    .face svg { width: 74%; overflow: visible; }
+    .face svg * { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .face svg .fill { fill: var(--ink); stroke: none; }
+    .face svg .tear { stroke: #fff; stroke-width: 2.6; }
+    @keyframes wobble {
+      0% { transform: scale(1, 1) rotate(0); }
+      50% { transform: scale(1.05, .95) rotate(-2deg); }
+      100% { transform: scale(.97, 1.04) rotate(2deg); }
+    }
+    .mood:hover .face { transform: translateY(-4px) scale(1.06); }
+    .mood:active .face { animation: none; transform: scale(1.12, .86); transition-duration: .12s; }
+    .mood.pick .face { animation: jelly .55s var(--ease) forwards; }
+    .mood.pick { color: var(--ink); }
+    .moods.picked .mood:not(.pick) { opacity: .4; transition: opacity .3s; }
+    .mood.pick .face { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--g3), 0 10px 22px -6px var(--g3); }
+    @keyframes jelly {
+      0% { transform: scale(1); } 25% { transform: scale(1.3, .75); } 45% { transform: scale(.85, 1.2); }
+      65% { transform: scale(1.1, .92); } 85% { transform: scale(.97, 1.03); } 100% { transform: scale(1); }
+    }
+    .actions { display: flex; gap: 10px; align-items: center; }
+    .actions .primary { flex: 1; }
+    .datechip {
+      position: relative; display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px; border-radius: 999px;
+      background: rgba(255,255,255,.7); color: var(--ink); font-weight: 500; cursor: pointer; white-space: nowrap;
+      box-shadow: inset 0 0 0 1px rgba(28,27,31,.06); transition: transform .2s var(--spring);
+    }
+    .datechip:active { transform: scale(.95); }
+    .datechip svg { width: 18px; color: var(--soft); }
+    .datechip input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+    .datechip.past { background: hsl(var(--h) 60% 90%); }
+    .moods.shake { animation: shake .45s var(--ease); }
+    @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+    /* Menu dopamine : petits plaisirs à piocher */
+    .menu-title { font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin: 0 4px 8px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 6px 0 14px; border-radius: 999px; border: 0;
+      font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; white-space: nowrap;
+      background: hsl(var(--h) 50% 92%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.8); transition: transform .25s var(--spring), background .3s;
+    }
+    .chip:active { transform: scale(.94); }
+    .chip.on { background: hsl(150 55% 82%); }
+    .chip .x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); font-size: 15px; line-height: 1; }
+    .chip.add { padding: 0 14px; background: rgba(255,255,255,.7); color: var(--soft); }
+    .chip.new { animation: blobin .6s var(--spring); }
+    .menu.glow .chips { animation: glow 1.2s var(--ease); }
+    @keyframes glow { 30% { transform: scale(1.03); } }
+    .mood:focus-visible { outline: none; } .mood:focus-visible .face { outline: 2px solid var(--ink); outline-offset: 4px; }
+
+    /* ---------- Bocal : tous les moments positifs ou négatifs ---------- */
+    /* Retour à l'accueil (en haut à gauche, même style que le bouton du bocal) */
+    @view-transition { navigation: auto; }
+    #bigface { view-transition-name: mood-face; }
+    #homeBtn {
+      position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 4; color: var(--ink);
+      width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255,255,255,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 18px rgba(0,0,0,.08), inset 0 0 0 1px rgba(255,255,255,.8); transition: transform .3s var(--spring);
+    }
+    #homeBtn:active { transform: scale(.9); }
+    #homeBtn svg { width: 20px; }
+    #jarBtn {
+      position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 4;
+      width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255,255,255,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 18px rgba(0,0,0,.08), inset 0 0 0 1px rgba(255,255,255,.8); transition: transform .3s var(--spring);
+    }
+    #jarBtn:active { transform: scale(.9); }
+    #jarBtn svg { width: 22px; }
+    #jar {
+      position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+      background: hsl(var(--jh) 45% 90%); color: var(--ink); overflow: hidden; transition: background .6s ease;
+    }
+    #jar[open] { animation: jarIn .5s var(--ease); }
+    @keyframes jarIn { from { opacity: 0; transform: scale(1.04); } }
+    #jar::before { /* halo doux */
+      content: ""; position: absolute; width: 140vmax; height: 140vmax; left: 50%; top: 70%; margin: -70vmax 0 0 -70vmax; border-radius: 50%;
+      background: radial-gradient(circle, hsl(var(--jh) 65% 80% / .7), transparent 60%); pointer-events: none; transition: background .6s;
+    }
+    .jar-top {
+      position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+      padding: calc(14px + env(safe-area-inset-top)) 16px 0;
+    }
+    .jar-top button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.5); }
+    .jar-top svg { width: 18px; }
+    .jar-seg { display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.45); }
+    .jar-seg button { width: auto; height: 36px; padding: 0 16px; border-radius: 999px; background: none; font-weight: 500; color: var(--soft); transition: .25s; }
+    .jar-seg button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .jar-head { position: relative; z-index: 2; padding: 26px 26px 0; pointer-events: none; }
+    #jarCount { font-size: 96px; font-weight: 700; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    #jarCount.bump { animation: bump .5s var(--spring); }
+    @keyframes bump { 40% { transform: scale(1.12); } }
+    #jarText { margin-top: 8px; font-size: 19px; font-weight: 500; max-width: 15em; }
+    #jarBox { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 1; touch-action: none; }
+    #jarBox .body { position: absolute; left: 0; top: 0; will-change: transform; cursor: grab; }
+    #jarBox .body .face { animation: none; }
+    #jarBox .body.out { transition: transform .35s ease-in, opacity .35s; opacity: 0; }
+    #jarBox .body.ghost .face { filter: grayscale(1); opacity: .25; }
+    .jar-tip {
+      position: absolute; z-index: 3; max-width: 70vw; padding: 9px 14px; border-radius: 16px; pointer-events: none;
+      background: var(--ink); color: #fff; font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transform: translate(-50%, -100%) scale(.6); opacity: 0; transition: .3s var(--spring);
+    }
+    .jar-tip small { display: block; opacity: .6; font-size: 12px; }
+    .jar-tip.show { transform: translate(-50%, calc(-100% - 10px)); opacity: 1; }
+
+    /* ---------- Notification ---------- */
+    #toast {
+      position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 5;
+      display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; border-radius: 999px;
+      background: var(--ink); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.2); max-width: calc(100vw - 32px);
+      opacity: 0; transform: translate(-50%, 30px) scale(.9); transition: .45s var(--spring); pointer-events: none;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    #toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #toast button { padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.14); font-weight: 500; }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="ambient"><i></i><i></i></div>
+
+  <div class="veil"></div>
+  <div id="gauge" role="img" aria-label="Énergie du jour">
+    <div class="halo" id="halo"></div>
+    <div id="bigface"></div>
+    <div class="unit" id="moodWord"></div>
+    <div id="spoons" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <button id="treat" hidden>Un petit plaisir ?</button>
+    <div id="when">Maintenant</div>
+  </div>
+
+  <button class="primary round" id="add" aria-label="Ajouter un événement">
+    <svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>
+  </button>
+
+  <section id="history" aria-label="Historique"></section>
+
+  <button id="top" aria-label="Revenir en haut">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg>
+  </button>
+
+  <dialog id="dlg" aria-label="Nouvel événement">
+    <div class="grab"></div>
+    <form id="form">
+      <input type="text" id="what" placeholder="Qu'est-ce qui s'est passé ? (facultatif)" autocomplete="off" enterkeyhint="done" autofocus>
+      <div class="menu" id="menuBox">
+        <div class="menu-title">Mes petits plaisirs</div>
+        <div class="chips" id="menu"></div>
+      </div>
+      <div class="moods" id="moods" role="group" aria-label="Comment tu te sens ?"></div>
+      <div class="actions">
+        <label class="datechip" title="Changer la date">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="3"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3"/></svg>
+          <span id="dateLabel">Aujourd'hui</span>
+          <input type="date" id="date" aria-label="Date de l'événement">
+        </label>
+        <button class="primary" type="button" id="ok">Valider</button>
+      </div>
+    </form>
+  </dialog>
+
+  <a id="homeBtn" href="../" aria-label="Retour à l'accueil">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+  </a>
+  <button id="jarBtn" aria-label="Voir le bocal des moments">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 3h8M9 3v3.2C6.6 7.3 5 9.6 5 12.5V18a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5.5c0-2.9-1.6-5.2-4-6.3V3"/>
+      <circle cx="10" cy="16" r="1.8"/><circle cx="14.2" cy="13.6" r="1.5"/><circle cx="14" cy="17.6" r="1.2"/>
+    </svg>
+  </button>
+
+  <dialog id="jar" aria-label="Bocal des moments">
+    <div class="jar-top">
+      <button id="jarClose" aria-label="Fermer"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+      <div class="jar-seg" role="group" aria-label="Type de moments">
+        <button id="jarPos" aria-pressed="true">Recharge</button>
+        <button id="jarNeg" aria-pressed="false">Coûte</button>
+      </div>
+      <span style="width:44px"></span>
+    </div>
+    <div class="jar-head"><div id="jarCount">0</div><div id="jarText"></div></div>
+    <div id="jarBox"></div>
+    <div class="jar-tip" id="jarTip"></div>
+  </dialog>
+
+  <div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Annuler</button></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const clamp = p => Math.max(0, Math.min(100, p));
+    const fmt = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d);
+    const hueAt = v => 225 - v * .85; // même échelle pour la jauge, les visages et les cartes
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const dk = t => new Date(t).toLocaleDateString('fr-CA');
+    const BUDGET = 12, U = 100 / BUDGET; // 12 points d'énergie par jour ; 1 point = 1/12 de la jauge
+    let percent = JSON.parse(localStorage.getItem('percent') ?? '100'); // énergie restante aujourd'hui (0-100)
+    function savePercent() { store('percent', percent); localStorage.setItem('percentDay', dk(Date.now())); }
+    const events = JSON.parse(localStorage.getItem('events') ?? '[]');
+
+    // ================= Bonhomme central (dégradé continu, humeur par palier) =================
+    let lastWord = '', bigMood = null, big = null, lastSpoons = -1;
+    const STATES = ['À plat', 'Fatigue', 'Ça va', 'Pleine forme'];
+    const moodAt = v => v < 20 ? MOODS[0] : v < 45 ? MOODS[1] : v < 75 ? MOODS[2] : MOODS[3];
+    function drawFace(v) {
+      const m = moodAt(v), h = hueAt(v);
+      if (!big) { big = face(m); $('bigface').append(big); big.addEventListener('animationend', e => e.animationName === 'jelly' && big.classList.remove('swap')); }
+      big.style.setProperty('--g1', `hsl(${h} 85% 93%)`);
+      big.style.setProperty('--g2', `hsl(${h} 62% 74%)`);
+      big.style.setProperty('--g3', `hsl(${h - 8} 55% 54%)`);
+      if (m !== bigMood) { // changement d'humeur : nouveau visage + rebond + petit « pop »
+        if (bigMood) { big.classList.remove('swap'); void big.offsetWidth; big.classList.add('swap'); sfx.pop(m.delta > 0); }
+        big.style.setProperty('--br', m.br);
+        big.querySelector('svg').innerHTML = m.svg;
+        bigMood = m; lastWord = STATES[MOODS.indexOf(m)]; $('moodWord').textContent = lastWord;
+      }
+      // rangée de points d'énergie : chaque point plein = 1 point restant
+      const n = Math.round(v / U);
+      if (n !== lastSpoons) { [...$('spoons').children].forEach((d, i) => d.classList.toggle('on', i < n)); lastSpoons = n; }
+    }
+
+    // ================= Sons : « clic » à chaque cran, « pop », carillon =================
+    let audio;
+    function unlockAudio() { // le navigateur exige un geste : on active le son au tout premier toucher, n'importe où
+      if (!audio && window.AudioContext) audio = new AudioContext();
+      audio?.resume();
+    }
+    addEventListener('pointerdown', unlockAudio, { capture: true });
+    addEventListener('keydown', unlockAudio, { capture: true });
+    function tone(freq, to, dur, gain, type = 'sine', when = 0) {
+      if (!audio || audio.state !== 'running') return;
+      const t = audio.currentTime + when, o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + .02);
+    }
+    const sfx = {
+      pop: up => tone(up ? 420 : 520, up ? 880 : 300, .12, .07),                  // bulle : monte si ça va mieux, descend sinon
+      pick: () => tone(600, 1100, .09, .06),                                         // choix d'un visage
+      done: () => { tone(660, 660, .18, .05, 'triangle'); tone(990, 990, .25, .045, 'triangle', .09); }, // validation
+    };
+    function click(strong) {
+      if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.(strong ? 12 : 4); // seulement après un premier toucher
+      if (!audio || audio.state !== 'running') return;
+      const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(strong ? 1400 : 2200, t);
+      g.gain.setValueAtTime(strong ? .05 : .025, t); g.gain.exponentialRampToValueAtTime(.0001, t + .03);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .035);
+    }
+
+    // ================= Animation de la jauge : ressort vers la valeur =================
+    let pos = percent, vel = 0, mode = 'idle', target = percent, lastInt = Math.round(percent), raf = 0;
+    function render() {
+      const v = clamp(pos), n = Math.round(v);
+      drawFace(v);
+      document.documentElement.style.setProperty('--h', hueAt(v).toFixed(1)); // bleu → vert
+      $('halo').style.setProperty('--s', (0.78 + v / 100 * 0.32).toFixed(3));
+      $('gauge').setAttribute('aria-label', `Énergie : ${lastWord}, ${Math.round(clamp(pos) / U)} points sur ${BUDGET}`);
+      if (n !== lastInt) { click(n % 10 === 0); lastInt = n; } // petit clic à chaque cran (défilement, ajout)
+      $('treat').hidden = !(v < 45 && scrollY < 5);
+    }
+    let prevT = 0;
+    function loop(t) {
+      const dt = Math.min(2.5, (t - (prevT || t)) / 16.67 || 1); prevT = t;
+      if (mode === 'spring') { // ressort vers la cible (léger dépassement = satisfaisant)
+        vel += (target - pos) * .07 * dt; vel *= Math.pow(.78, dt); pos += vel * dt;
+        if (Math.abs(target - pos) < .01 && Math.abs(vel) < .01) { pos = target; settle(); }
+      }
+      render();
+      if (mode !== 'idle') raf = requestAnimationFrame(loop); else { raf = 0; prevT = 0; }
+    }
+    const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    function settle() { mode = 'idle'; vel = 0; }
+    function animateTo(p) { // changement par programme (ajout/annulation d'un événement)
+      target = clamp(Math.round(p)); percent = target; savePercent();
+      if (reduced) { pos = target; render(); return; }
+      mode = 'spring'; vel = 0; run();
+      $('halo').classList.remove('pulse'); void $('halo').offsetWidth; $('halo').classList.add('pulse');
+    }
+
+    // Toucher la jauge quand on regarde le passé : revenir au présent
+    $('gauge').addEventListener('click', () => { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); });
+
+    // ================= Visages =================
+    const MOODS = [
+      { k: 'mal',   label: 'Épuisant',    pts: -3, v: 10, br: '48% 52% 40% 40% / 58% 58% 42% 42%',
+        svg: '<path d="M19 21v4M41 21v4"/><path class="tear" d="M41 29v5"/><path d="M24 39q6-6 12 0"/>' },
+      { k: 'bof',   label: 'Fatigant',    pts: -1, v: 37, br: '50% / 46% 46% 54% 54%',
+        svg: '<path d="M16 23h8M36 23h8"/><circle class="fill" cx="20" cy="27" r="2.2"/><circle class="fill" cx="40" cy="27" r="2.2"/><path d="M25 37h10"/>' },
+      { k: 'bien',  label: 'Reposant',    pts: 1,  v: 63, br: '50% 50% 34% 34% / 56% 56% 44% 44%',
+        svg: '<path d="M16 26q4-4 8 0M36 26q4-4 8 0"/><path d="M25 34q5 5 10 0"/>' },
+      { k: 'super', label: 'Rechargeant', pts: 3,  v: 90, br: '52% 48% 50% 50% / 50% 54% 46% 50%',
+        svg: '<path d="M17 21l6 4-6 4M43 21l-6 4 6 4"/><path d="M23 33q7 8 14 0"/>' },
+    ];
+    MOODS.forEach(m => { // dégradé pris sur l'échelle de la jauge ; delta = points convertis en part de jauge
+      m.delta = m.pts * U;
+      m.h = Math.round(hueAt(m.v));
+      m.g = [`hsl(${m.h} 85% 93%)`, `hsl(${m.h} 62% 74%)`, `hsl(${m.h - 8} 55% 54%)`];
+    });
+    const moodOf = ev => MOODS.find(m => m.k === ev.mood) ??
+      (ev.delta <= -10 ? MOODS[0] : ev.delta < 0 ? MOODS[1] : ev.delta <= 9 ? MOODS[2] : MOODS[3]);
+    function face(m, delay = 0) {
+      const f = document.createElement('span');
+      f.className = 'face';
+      f.style.cssText = `--g1:${m.g[0]};--g2:${m.g[1]};--g3:${m.g[2]};--br:${m.br};--d:${-delay}s`;
+      f.innerHTML = `<svg viewBox="0 0 60 56" aria-hidden="true">${m.svg}</svg>`;
+      return f;
+    }
+    MOODS.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mood'; b.setAttribute('aria-label', m.label);
+      b.append(face(m, i * .8), m.label, Object.assign(document.createElement('small'), { textContent: (m.pts > 0 ? '+' : '−') + Math.abs(m.pts) }));
+      b.onclick = () => pick(m, b);
+      $('moods').append(b);
+    });
+
+    // ================= Ajouter un événement : texte + toucher un visage =================
+    $('add').onclick = () => {
+      $('form').reset();
+      $('moods').classList.remove('picked');
+      document.querySelectorAll('.mood.pick').forEach(b => b.classList.remove('pick'));
+      chosen = null;
+      $('date').max = isoDay(new Date()); $('date').value = $('date').max; updateDate();
+      $('what').placeholder = "Qu'est-ce qui s'est passé ? (facultatif)";
+      renderMenu();
+      $('dlg').showModal();
+      $('what').focus();
+    };
+    $('dlg').onclick = e => { // toucher en dehors du panneau = annuler
+      if (e.target !== $('dlg')) return;
+      const r = $('dlg').getBoundingClientRect();
+      if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) $('dlg').close();
+    };
+    $('form').onsubmit = e => e.preventDefault();
+    $('what').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); chosen ? validate() : $('moods').querySelector('button').focus(); } };
+    // ================= Menu dopamine =================
+    const menu = JSON.parse(localStorage.getItem('menu') ?? 'null') ?? ['Une tasse de thé', 'Ma musique préférée', '5 minutes dehors'];
+    const saveMenu = () => store('menu', menu);
+    function renderMenu(fresh) {
+      const chips = menu.map(item => {
+        const c = document.createElement('button');
+        c.type = 'button'; c.className = 'chip' + (item === fresh ? ' new' : '') + ($('what').value.trim() === item ? ' on' : '');
+        const x = Object.assign(document.createElement('span'), { className: 'x', textContent: '×', title: 'Retirer du menu' });
+        c.append(item, x);
+        c.onclick = e => {
+          if (e.target === x) { menu.splice(menu.indexOf(item), 1); saveMenu(); renderMenu(); return; }
+          $('what').value = item; // un petit plaisir = un moment « Reposant »
+          pick(MOODS[2], $('moods').children[2]);
+          renderMenu();
+        };
+        return c;
+      });
+      const add = Object.assign(document.createElement('button'), { type: 'button', className: 'chip add', textContent: '＋ Ajouter au menu' });
+      add.title = 'Ajoute le texte tapé au-dessus à ton menu';
+      add.onclick = () => {
+        const t = $('what').value.trim();
+        if (!t) { $('what').focus(); $('what').placeholder = 'Écris un petit plaisir, puis ＋'; return; }
+        if (!menu.includes(t)) { menu.push(t); saveMenu(); sfx.pick(); }
+        renderMenu(t);
+        $('menu').scrollTo({ left: $('menu').scrollWidth, behavior: 'smooth' });
+      };
+      $('menu').replaceChildren(...chips, add);
+    }
+    $('what').addEventListener('input', () => renderMenu());
+    // Énergie basse : la pastille ouvre le panneau directement sur le menu
+    $('treat').onclick = () => {
+      $('add').click();
+      $('menuBox').classList.remove('glow'); void $('menuBox').offsetWidth; $('menuBox').classList.add('glow');
+    };
+
+    // Choisir un visage (on peut changer d'avis), puis Valider
+    let chosen = null;
+    function pick(m, btn) {
+      chosen = m;
+      document.querySelectorAll('.mood.pick').forEach(b => b.classList.remove('pick'));
+      void btn.offsetWidth; btn.classList.add('pick'); $('moods').classList.add('picked'); // le visage choisi « rebondit »
+      if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
+      sfx.pick();
+    }
+    // Date : aujourd'hui par défaut, modifiable
+    const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    function updateDate() {
+      const today = isoDay(new Date()), v = $('date').value || today;
+      $('dateLabel').textContent = v === today ? "Aujourd'hui" : dayLabel(v).replace(/^\w/, c => c.toUpperCase());
+      $('date').closest('.datechip').classList.toggle('past', v !== today);
+    }
+    $('date').onchange = updateDate;
+    $('date').onclick = () => { try { $('date').showPicker(); } catch {} };
+    $('ok').onclick = validate;
+    function validate() {
+      if (!chosen) { // pas encore de visage : on le signale en secouant la rangée
+        $('moods').classList.remove('shake'); void $('moods').offsetWidth; $('moods').classList.add('shake');
+        return;
+      }
+      addEvent(chosen);
+    }
+    function addEvent(m) {
+      const what = $('what').value.trim() || m.label;
+      const today = isoDay(new Date()), day = $('date').value || today;
+      let at = Date.now();
+      if (day !== today) { // autre jour : même heure, à cette date
+        const [y, mo, d] = day.split('-').map(Number), n = new Date();
+        at = +new Date(y, mo - 1, d, n.getHours(), n.getMinutes());
+      }
+      const ev = { what, delta: m.delta, pts: m.pts, mood: m.k, at };
+      events.push(ev);
+      events.sort((a, b) => a.at - b.at);
+      store('events', events);
+      $('dlg').close();
+      scrollTo({ top: 0, behavior: 'smooth' });
+      sfx.done();
+      if (day === today) { // seul un événement d'aujourd'hui change le score du jour
+        percent = clamp(percent + ev.delta);
+        setTimeout(() => animateTo(percent), 180); // laisse le panneau se fermer avant l'animation
+      }
+      renderHistory(ev);
+      toast(`« ${what} » ajouté${day !== today ? ' · ' + $('dateLabel').textContent.toLowerCase() : ''}`, () => removeEvent(ev));
+    }
+    function removeEvent(ev) {
+      const i = events.indexOf(ev);
+      if (i < 0) return;
+      events.splice(i, 1);
+      store('events', events);
+      if (dk(ev.at) === dk(Date.now())) animateTo(percent - ev.delta);
+      renderHistory();
+    }
+
+    // ================= Notification avec « Annuler » =================
+    let toastTimer;
+    function toast(msg, onUndo) {
+      $('toastMsg').textContent = msg;
+      $('toast').classList.add('show');
+      $('toastUndo').onclick = () => { onUndo(); hideToast(); };
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 5000);
+    }
+    const hideToast = () => $('toast').classList.remove('show');
+
+    // ================= Timeline : une carte par entrée =================
+    const dayKey = t => new Date(t).toLocaleDateString('fr-CA');
+    function dayLabel(k) {
+      if (k === dayKey(Date.now())) return "Aujourd'hui";
+      if (k === dayKey(Date.now() - 864e5)) return 'Hier';
+      return new Date(k + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+    const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const sk = w => `<span class="sk" style="width:${w}px"></span>`;
+    let items = []; // [{ el, ev }] du plus récent au plus ancien
+    const io = new IntersectionObserver(es => es.forEach(x => x.isIntersecting && x.target.classList.add('in')), { rootMargin: '0px 0px -8% 0px' });
+
+    function renderHistory(fresh) {
+      io.disconnect(); items = [];
+      if (!events.length) { // historique vide : silhouettes de cartes
+        $('history').innerHTML = `<div class="skeleton"><div class="day">${sk(60)}</div>` +
+          [90, 120, 70, 100].map((w, i) => `<div class="item"><div class="card">${sk(w)}</div></div>`).join('') + '</div>';
+        return;
+      }
+      const frag = [];
+      let lastDay = null;
+      [...events].reverse().forEach((ev, i) => {
+        const k = dayKey(ev.at);
+        if (k !== lastDay) { frag.push(Object.assign(document.createElement('div'), { className: 'day', textContent: dayLabel(k) })); lastDay = k; }
+        const item = document.createElement('div');
+        item.className = `item ${ev.delta > 0 ? 'p' : 'n'}`;
+        const card = document.createElement('div');
+        card.className = 'card' + (ev === fresh ? ' new' : '');
+        card.style.animationDelay = `${-(i * 1.7) % 9}s`; // chaque carte ondule à son rythme
+        const m = moodOf(ev);
+        card.style.setProperty('--c', `${m.h} 65% 62%`);
+        card.append(face(m, i * .6), ev.what);
+        const undo = Object.assign(document.createElement('button'), { className: 'undo', textContent: 'Annuler' });
+        undo.onclick = x => { x.stopPropagation(); removeEvent(ev); };
+        card.append(undo);
+        card.onclick = () => {
+          const was = card.classList.contains('armed');
+          document.querySelectorAll('.card.armed').forEach(c => c.classList.remove('armed'));
+          card.classList.toggle('armed', !was);
+        };
+        item.append(card, Object.assign(document.createElement('span'), { className: 'dot' }));
+        frag.push(item);
+        items.push({ el: item, ev });
+        io.observe(card);
+      });
+      $('history').replaceChildren(...frag);
+      onScroll();
+    }
+
+    // ================= Défilement = voyage dans le temps =================
+    // Énergie après chaque entrée. Chaque jour part pleine (100) ; aujourd'hui se recalcule depuis la valeur actuelle.
+    function pastValues() {
+      const after = new Map(), today = dk(Date.now()), byDay = new Map();
+      for (const { ev } of items) { const k = dk(ev.at); byDay.set(k, [...(byDay.get(k) ?? []), ev]); } // du plus récent au plus ancien
+      for (const [k, list] of byDay) {
+        if (k === today) { let v = percent; for (const ev of list) { after.set(ev, v); v -= ev.delta; } }
+        else { let v = 100; for (const ev of [...list].reverse()) { v = clamp(v + ev.delta); after.set(ev, v); } }
+      }
+      return after;
+    }
+    let ticking = false;
+    function onScroll() {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = scrollY;
+        // la jauge rétrécit en douceur
+        const g = 1 - Math.min(y / 260, 1) * .45;
+        document.documentElement.style.setProperty('--g', g.toFixed(3));
+        document.documentElement.style.setProperty('--gh', (400 * g) + 'px');
+        $('top').classList.toggle('show', y > 900);
+
+        // ligne de lecture juste sous la jauge
+        const read = 400 * g + 60;
+        const after = pastValues();
+        let v = percent, active = null, when = 'Maintenant';
+        if (items.length && y > 4) {
+          // points de passage : chaque entrée (valeur après elle) + le début de chaque jour (pleine)
+          const rects = items.map(it => it.el.getBoundingClientRect()), c = rects.map(r => r.top + r.height / 2);
+          const pts = [];
+          if (dk(items[0].ev.at) !== dk(Date.now())) pts.push({ y: c[0] - 140, v: percent });
+          items.forEach((it, i) => {
+            pts.push({ y: c[i], v: after.get(it.ev) });
+            const next = items[i + 1];
+            if (!next || dk(next.ev.at) !== dk(it.ev.at)) pts.push({ y: rects[i].bottom + 30, v: 100 });
+          });
+          if (read <= pts[0].y) v = pts[0].v;
+          else if (read >= pts.at(-1).y) v = pts.at(-1).v;
+          else for (let i = 0; i < pts.length - 1; i++) if (read < pts[i + 1].y) {
+            const k = (read - pts[i].y) / (pts[i + 1].y - pts[i].y); v = pts[i].v + (pts[i + 1].v - pts[i].v) * k; break;
+          }
+          let best = Infinity;
+          c.forEach((cy, i) => { const d = Math.abs(cy - read); if (d < best) { best = d; active = i; } });
+          if (best > 90) active = null;
+          if (active !== null) { const ev = items[active].ev; when = `${dayLabel(dayKey(ev.at))} · ${hhmm(ev.at)}`; }
+        }
+        items.forEach((it, i) => it.el.classList.toggle('active', i === active));
+        $('when').textContent = when;
+        v = clamp(v);
+        if (Math.abs(v - target) > .001 || Math.abs(v - pos) > .01) { target = v; mode = 'spring'; run(); }
+      });
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    $('top').onclick = () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+
+    // ================= Bocal : les bonhommes tombent et s'empilent =================
+    const jar = { bodies: [], kind: 'pos', raf: 0, spawnT: [] };
+    const box = $('jarBox');
+    function openJar() {
+      $('jar').showModal();
+      fillJar(jar.kind, true);
+    }
+    $('jarBtn').onclick = openJar;
+    $('jarClose').onclick = () => $('jar').close();
+    $('jar').addEventListener('close', () => { cancelAnimationFrame(jar.raf); jar.raf = 0; jar.spawnT.forEach(clearTimeout); });
+    $('jarPos').onclick = () => fillJar('pos');
+    $('jarNeg').onclick = () => fillJar('neg');
+
+    function fillJar(kind, first) {
+      if (kind === jar.kind && !first) return;
+      jar.kind = kind;
+      $('jarPos').setAttribute('aria-pressed', kind === 'pos');
+      $('jarNeg').setAttribute('aria-pressed', kind === 'neg');
+      $('jar').style.setProperty('--jh', kind === 'pos' ? Math.round(hueAt(85)) : Math.round(hueAt(15))); // vert / bleu
+      hideTip();
+      // les bonhommes précédents s'envolent
+      jar.spawnT.forEach(clearTimeout); jar.spawnT = [];
+      jar.bodies.forEach(b => { b.el.classList.add('out'); b.el.style.transform += ' scale(.2)'; setTimeout(() => b.el.remove(), 380); });
+      jar.bodies = [];
+      const list = events.filter(e => kind === 'pos' ? e.delta > 0 : e.delta < 0);
+      const n = list.length;
+      $('jarCount').textContent = n;
+      $('jarCount').classList.remove('bump'); void $('jarCount').offsetWidth; $('jarCount').classList.add('bump');
+      $('jarText').textContent = n
+        ? (kind === 'pos' ? (n > 1 ? 'moments qui te rechargent' : 'moment qui te recharge') : (n > 1 ? 'moments qui te coûtent' : 'moment qui te coûte'))
+        : (kind === 'pos' ? 'Ce qui te recharge viendra remplir ce bocal' : 'Rien ne t’a coûté d’énergie pour l’instant');
+      // taille selon l'intensité, réduite si le bocal est très plein
+      const W = box.clientWidth, H = box.clientHeight;
+      const shrink = Math.min(1.35, Math.sqrt((W * H * .45) / Math.max(1, n * 80 * 80))); // plus gros s'il y en a peu
+      const items = n ? list : [{ ghost: true, delta: kind === 'pos' ? 5 : -5 }, { ghost: true, delta: kind === 'pos' ? 10 : -10 }, { ghost: true, delta: kind === 'pos' ? 5 : -5 }];
+      [...items].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).forEach((ev, i) => {
+        jar.spawnT.push(setTimeout(() => spawn(ev, shrink, W), 250 + i * Math.max(25, 90 - n)));
+      });
+      if (!jar.raf) jar.raf = requestAnimationFrame(step);
+    }
+    function spawn(ev, shrink, W) {
+      const m = ev.ghost ? (ev.delta > 0 ? MOODS[2] : MOODS[1]) : moodOf(ev);
+      const w = Math.round((Math.abs(ev.delta) >= 15 ? 92 : Math.abs(ev.delta) >= 10 ? 80 : 66) * shrink);
+      const el = document.createElement('div');
+      el.className = 'body' + (ev.ghost ? ' ghost' : '');
+      const f = face(m, Math.random() * 3); f.style.setProperty('--w', w + 'px');
+      el.append(f); box.append(el);
+      const r = w * .47;
+      const b = { el, ev, r, w, x: r + Math.random() * (W - 2 * r), y: -r - Math.random() * 60, vx: (Math.random() - .5) * 3, vy: 2, a: (Math.random() - .5) * .8, held: false };
+      jar.bodies.push(b);
+      if (!ev.ghost) tone(300 + Math.random() * 300, 180, .09, .035);
+      el.onpointerdown = e => grab(b, e);
+    }
+    function step() {
+      const W = box.clientWidth, H = box.clientHeight, bs = jar.bodies;
+      for (const b of bs) {
+        if (b.held) continue;
+        b.vy += .55; b.vx *= .995;
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * .4; }
+        if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .4; }
+        if (b.y > H - b.r) {
+          if (b.vy > 6) tone(140 + Math.random() * 60, 90, .08, Math.min(.05, b.vy / 300)); // petit « bonk » à l'impact
+          b.y = H - b.r; b.vy = -b.vy * .25; b.vx *= .9;
+        }
+      }
+      for (let it = 0; it < 3; it++) for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+        const a = bs[i], c = bs[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || .01, min = a.r + c.r;
+        if (d >= min) continue;
+        const nx = dx / d, ny = dy / d, push = (min - d) / 2;
+        const wa = a.held ? 0 : c.held ? 1 : .5, wc = 1 - wa;
+        a.x -= nx * push * 2 * wa; a.y -= ny * push * 2 * wa; c.x += nx * push * 2 * wc; c.y += ny * push * 2 * wc;
+        const rel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+        if (rel < 0) { const imp = -rel * .65; if (!a.held) { a.vx -= nx * imp * wa * 2; a.vy -= ny * imp * wa * 2; } if (!c.held) { c.vx += nx * imp * wc * 2; c.vy += ny * imp * wc * 2; } }
+      }
+      for (const b of bs) {
+        b.a = (b.a + b.vx / b.r * .6) * .96; // roule un peu, puis se redresse (le visage reste lisible)
+        b.el.style.transform = `translate(${b.x - b.w / 2}px, ${b.y - b.w * .46}px) rotate(${b.a}rad)`;
+      }
+      jar.raf = requestAnimationFrame(step);
+    }
+    // Toucher : afficher le moment ; glisser : attraper et lancer
+    function grab(b, e) {
+      if (b.ev.ghost) return;
+      e.preventDefault();
+      const r0 = box.getBoundingClientRect();
+      let moved = false, last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      b.held = true; b.el.setPointerCapture(e.pointerId);
+      const f = b.el.querySelector('.face'); f.classList.remove('swap'); void f.offsetWidth; f.classList.add('swap');
+      b.el.onpointermove = ev => {
+        const dt = Math.max(1, ev.timeStamp - last.t);
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) moved = true;
+        b.vx = (ev.clientX - last.x) / dt * 16; b.vy = (ev.clientY - last.y) / dt * 16;
+        b.x = ev.clientX - r0.left; b.y = ev.clientY - r0.top;
+        last = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
+        if (moved) hideTip();
+      };
+      b.el.onpointerup = b.el.onpointercancel = () => {
+        b.held = false; b.el.onpointermove = null;
+        if (!moved) { showTip(b); sfx.pick(); }
+      };
+    }
+    let tipT;
+    function showTip(b) {
+      const t = $('jarTip'), ev = b.ev;
+      t.innerHTML = '';
+      t.append(ev.what, Object.assign(document.createElement('small'), { textContent: `${dayLabel(dayKey(ev.at))} · ${hhmm(ev.at)}` }));
+      t.style.left = Math.max(90, Math.min(innerWidth - 90, b.x)) + 'px';
+      t.style.top = (b.y - b.r + box.getBoundingClientRect().top) + 'px';
+      t.classList.add('show');
+      clearTimeout(tipT); tipT = setTimeout(hideTip, 2600);
+    }
+    const hideTip = () => $('jarTip').classList.remove('show');
+
+    // ================= Démo : entrées simulées, seulement si l'adresse contient ?demo =================
+    if (new URLSearchParams(location.search).has('demo') && !localStorage.getItem('demoSeeded')) {
+      const day = 864e5, at = (d, h, m = 0) => { const t = new Date(Date.now() - d * day); t.setHours(h, m, 0, 0); return +t; };
+      const demo = [
+        [6, 8, 'Bonne nuit de sommeil', 10], [6, 13, 'Réunion stressante', -15], [6, 19, 'Sport', 15],
+        [5, 9, 'Retard de train', -5], [5, 12, 'Déjeuner avec Léa', 10],
+        [4, 7, 'Mal de tête', -10], [4, 18, 'Balade au soleil', 10], [4, 21, 'Appel avec maman', 5],
+        [3, 10, 'Compliment au travail', 10], [3, 16, 'Embouteillages', -5],
+        [2, 8, 'Nuit agitée', -10], [2, 12, 'Repas sain', 5], [2, 20, 'Film entre amis', 10],
+        [1, 9, 'Café en terrasse', 5], [1, 15, 'Dispute', -10], [1, 19, 'Yoga', 10],
+        [0, 8, 'Réveil en forme', 10], [0, 11, 'Mail urgent', -5],
+      ].map(([d, h, what, delta]) => ({ what, delta, at: at(d, h), demo: true }))
+       .filter(e => e.at < Date.now());
+      events.unshift(...demo);
+      events.sort((a, b) => a.at - b.at);
+      store('events', events);
+      localStorage.setItem('demoSeeded', '1');
+    }
+
+    // ================= Démarrage =================
+    // Énergie du jour : on part pleine (12 points) et on applique les entrées d'aujourd'hui
+    percent = clamp(100 + events.filter(e => dk(e.at) === dk(Date.now())).reduce((s, e) => s + e.delta, 0));
+    savePercent();
+    pos = 100; lastInt = 100; render(); // la jauge part pleine puis glisse vers l'énergie restante
+    setTimeout(() => animateTo(percent), 250);
+    renderHistory();
+    navigator.serviceWorker?.register('../sw.js', { scope: '../' });
+    // Demande au navigateur de ne jamais effacer les données de l'app pour faire de la place
+    navigator.storage?.persist?.();
+  </script>
+</body>
+</html>
