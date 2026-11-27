@@ -1,5 +1,5 @@
 // Service worker : l'app fonctionne hors ligne une fois ouverte une première fois.
-const CACHE = 'jauge-v10';
+const CACHE = 'jauge-v11';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

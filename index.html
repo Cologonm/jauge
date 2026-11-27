@@ -47,7 +47,7 @@
       position: fixed; top: env(safe-area-inset-top); left: 50%; z-index: 3; width: min(100vw, 400px); height: 400px;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       transform-origin: 50% 0; transform: translateX(-50%) scale(var(--g, 1));
-      touch-action: pan-y; cursor: grab; outline: none;
+      outline: none;
     }
     /* voile flou progressif sous la jauge : les cartes s'y fondent en défilant */
     .veil {
@@ -56,7 +56,6 @@
       backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       -webkit-mask-image: linear-gradient(#000 calc(100% - 90px), transparent); mask-image: linear-gradient(#000 calc(100% - 90px), transparent);
     }
-    #gauge.dragging { cursor: grabbing; }
     .halo {
       position: absolute; left: 50%; top: 40%; width: 600px; height: 600px; margin: -300px 0 0 -300px;
       border-radius: 50%; pointer-events: none; z-index: -1;
@@ -77,26 +76,11 @@
 
     /* Bonhomme central : le même que dans les entrées, en grand */
     #bigface { margin-top: -10px; transition: transform .5s var(--spring); }
-    #gauge.dragging #bigface { transform: scale(1.08, .93); }
     #bigface .face { --w: 150px; }
     #bigface .face svg * { stroke-width: 2.2; }
     #bigface .face.swap { animation: jelly .6s var(--ease); }
     .unit { margin-top: 12px; color: var(--ink); opacity: .7; font-size: 17px; letter-spacing: .02em; min-height: 24px; transition: opacity .25s; }
 
-    .ruler {
-      position: relative; width: 260px; height: 54px; margin-top: 22px; overflow: hidden;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
-              mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
-    }
-    #ticks { position: absolute; left: 50%; top: 0; height: 100%; will-change: transform; }
-    #ticks i { position: absolute; bottom: 12px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(28,27,31,.18); height: 14px; }
-    #ticks i.major { height: 26px; background: rgba(28,27,31,.38); }
-    .needle {
-      position: absolute; left: 50%; bottom: 6px; width: 3px; height: 42px; margin-left: -1.5px; border-radius: 2px;
-      background: hsl(var(--h) 55% 38%); box-shadow: 0 0 10px hsl(var(--h) 70% 60% / .6);
-      transition: transform .25s var(--spring);
-    }
-    .needle.tick { transform: scaleY(1.15); transition: none; }
     #when { position: absolute; bottom: 6px; font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); transition: opacity .3s; }
 
     /* ---------- Bouton principal ---------- */
@@ -250,6 +234,52 @@
     @keyframes shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
     .mood:focus-visible { outline: none; } .mood:focus-visible .face { outline: 2px solid var(--ink); outline-offset: 4px; }
 
+    /* ---------- Bocal : tous les moments positifs ou négatifs ---------- */
+    #jarBtn {
+      position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 4;
+      width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255,255,255,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 18px rgba(0,0,0,.08), inset 0 0 0 1px rgba(255,255,255,.8); transition: transform .3s var(--spring);
+    }
+    #jarBtn:active { transform: scale(.9); }
+    #jarBtn svg { width: 22px; }
+    #jar {
+      position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+      background: hsl(var(--jh) 45% 90%); color: var(--ink); overflow: hidden; transition: background .6s ease;
+    }
+    #jar[open] { animation: jarIn .5s var(--ease); }
+    @keyframes jarIn { from { opacity: 0; transform: scale(1.04); } }
+    #jar::before { /* halo doux */
+      content: ""; position: absolute; width: 140vmax; height: 140vmax; left: 50%; top: 70%; margin: -70vmax 0 0 -70vmax; border-radius: 50%;
+      background: radial-gradient(circle, hsl(var(--jh) 65% 80% / .7), transparent 60%); pointer-events: none; transition: background .6s;
+    }
+    .jar-top {
+      position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center;
+      padding: calc(14px + env(safe-area-inset-top)) 16px 0;
+    }
+    .jar-top button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.5); }
+    .jar-top svg { width: 18px; }
+    .jar-seg { display: flex; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.45); }
+    .jar-seg button { width: auto; height: 36px; padding: 0 16px; border-radius: 999px; background: none; font-weight: 500; color: var(--soft); transition: .25s; }
+    .jar-seg button[aria-pressed=true] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .jar-head { position: relative; z-index: 2; padding: 26px 26px 0; pointer-events: none; }
+    #jarCount { font-size: 96px; font-weight: 700; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    #jarCount.bump { animation: bump .5s var(--spring); }
+    @keyframes bump { 40% { transform: scale(1.12); } }
+    #jarText { margin-top: 8px; font-size: 19px; font-weight: 500; max-width: 15em; }
+    #jarBox { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 1; touch-action: none; }
+    #jarBox .body { position: absolute; left: 0; top: 0; will-change: transform; cursor: grab; }
+    #jarBox .body .face { animation: none; }
+    #jarBox .body.out { transition: transform .35s ease-in, opacity .35s; opacity: 0; }
+    #jarBox .body.ghost .face { filter: grayscale(1); opacity: .25; }
+    .jar-tip {
+      position: absolute; z-index: 3; max-width: 70vw; padding: 9px 14px; border-radius: 16px; pointer-events: none;
+      background: var(--ink); color: #fff; font-size: 14px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transform: translate(-50%, -100%) scale(.6); opacity: 0; transition: .3s var(--spring);
+    }
+    .jar-tip small { display: block; opacity: .6; font-size: 12px; }
+    .jar-tip.show { transform: translate(-50%, calc(-100% - 10px)); opacity: 1; }
+
     /* ---------- Notification ---------- */
     #toast {
       position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 5;
@@ -268,11 +298,10 @@
   <div class="ambient"><i></i><i></i></div>
 
   <div class="veil"></div>
-  <div id="gauge" role="slider" aria-label="Pourcentage" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+  <div id="gauge" role="img" aria-label="Humeur du jour">
     <div class="halo" id="halo"></div>
     <div id="bigface"></div>
     <div class="unit" id="moodWord"></div>
-    <div class="ruler" aria-hidden="true"><div id="ticks"></div><div class="needle" id="needle"></div></div>
     <div id="when">Maintenant</div>
   </div>
 
@@ -300,6 +329,27 @@
         <button class="primary" type="button" id="ok">Valider</button>
       </div>
     </form>
+  </dialog>
+
+  <button id="jarBtn" aria-label="Voir le bocal des moments">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M8 3h8M9 3v3.2C6.6 7.3 5 9.6 5 12.5V18a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-5.5c0-2.9-1.6-5.2-4-6.3V3"/>
+      <circle cx="10" cy="16" r="1.8"/><circle cx="14.2" cy="13.6" r="1.5"/><circle cx="14" cy="17.6" r="1.2"/>
+    </svg>
+  </button>
+
+  <dialog id="jar" aria-label="Bocal des moments">
+    <div class="jar-top">
+      <button id="jarClose" aria-label="Fermer"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+      <div class="jar-seg" role="group" aria-label="Type de moments">
+        <button id="jarPos" aria-pressed="true">Positifs</button>
+        <button id="jarNeg" aria-pressed="false">Négatifs</button>
+      </div>
+      <span style="width:44px"></span>
+    </div>
+    <div class="jar-head"><div id="jarCount">0</div><div id="jarText"></div></div>
+    <div id="jarBox"></div>
+    <div class="jar-tip" id="jarTip"></div>
   </dialog>
 
   <div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Annuler</button></div>
@@ -334,15 +384,6 @@
       }
     }
 
-    // ================= Règle graduée =================
-    const TICK = 11; // px par point de %
-    for (let i = 0; i <= 100; i++) {
-      const t = document.createElement('i');
-      t.style.left = i * TICK + 'px';
-      if (i % 10 === 0) t.className = 'major';
-      $('ticks').append(t);
-    }
-
     // ================= Sons : « clic » à chaque cran, « pop », carillon =================
     let audio;
     function unlockAudio() { // le navigateur exige un geste : on active le son au tout premier toucher, n'importe où
@@ -372,43 +413,28 @@
       o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .035);
     }
 
-    // ================= Physique : glisser, inertie, rebond, aimantation =================
+    // ================= Animation de la jauge : ressort vers la valeur =================
     let pos = percent, vel = 0, mode = 'idle', target = percent, lastInt = Math.round(percent), raf = 0;
     function render() {
       const v = clamp(pos), n = Math.round(v);
-      $('ticks').style.transform = `translateX(${-pos * TICK}px)`;
       drawFace(v);
       document.documentElement.style.setProperty('--h', hueAt(v).toFixed(1)); // bleu → vert
-      $('halo').style.setProperty('--s', (0.78 + v / 100 * 0.32 + (mode === 'drag' ? .04 : 0)).toFixed(3));
-      $('gauge').setAttribute('aria-valuenow', n);
-      $('gauge').setAttribute('aria-valuetext', lastWord);
-      if (n !== lastInt) {
-        click(n % 10 === 0);
-        $('needle').classList.add('tick');
-        requestAnimationFrame(() => $('needle').classList.remove('tick'));
-        lastInt = n;
-      }
+      $('halo').style.setProperty('--s', (0.78 + v / 100 * 0.32).toFixed(3));
+      $('gauge').setAttribute('aria-label', `Humeur : ${lastWord}`);
+      if (n !== lastInt) { click(n % 10 === 0); lastInt = n; } // petit clic à chaque cran (défilement, ajout)
     }
     let prevT = 0;
     function loop(t) {
       const dt = Math.min(2.5, (t - (prevT || t)) / 16.67 || 1); prevT = t;
-      if (mode === 'glide') { // inertie après un lancer
-        pos += vel * dt; vel *= Math.pow(.94, dt);
-        if (pos < 0 || pos > 100) vel *= Math.pow(.6, dt); // freinage fort hors limites
-        if (Math.abs(vel) < .05 || pos < -6 || pos > 106) { mode = 'spring'; target = Math.round(clamp(pos)); }
-      } else if (mode === 'spring') { // ressort vers la cible (léger dépassement = satisfaisant)
+      if (mode === 'spring') { // ressort vers la cible (léger dépassement = satisfaisant)
         vel += (target - pos) * .07 * dt; vel *= Math.pow(.78, dt); pos += vel * dt;
         if (Math.abs(target - pos) < .01 && Math.abs(vel) < .01) { pos = target; settle(); }
       }
       render();
-      if (mode !== 'idle' && mode !== 'drag') raf = requestAnimationFrame(loop); else { raf = 0; prevT = 0; }
+      if (mode !== 'idle') raf = requestAnimationFrame(loop); else { raf = 0; prevT = 0; }
     }
     const run = () => { if (!raf) raf = requestAnimationFrame(loop); };
-    let userMove = false;
-    function settle() {
-      mode = 'idle'; vel = 0;
-      if (userMove) { percent = Math.round(clamp(pos)); savePercent(); userMove = false; }
-    }
+    function settle() { mode = 'idle'; vel = 0; }
     function animateTo(p) { // changement par programme (ajout/annulation d'un événement)
       target = clamp(Math.round(p)); percent = target; savePercent();
       if (reduced) { pos = target; render(); return; }
@@ -416,40 +442,8 @@
       $('halo').classList.remove('pulse'); void $('halo').offsetWidth; $('halo').classList.add('pulse');
     }
 
-    // Glisser horizontalement sur toute la zone de la jauge
-    let startX, startPos, samples = [];
-    $('gauge').addEventListener('pointerdown', e => {
-      if (e.button !== 0) return;
-      if (scrollY > 4) { scrollTo({ top: 0, behavior: 'smooth' }); return; } // dans le passé : toucher = revenir au présent
-      cancelAnimationFrame(raf); raf = 0;
-      mode = 'drag'; vel = 0; startX = e.clientX; startPos = pos; samples = [{ x: e.clientX, t: e.timeStamp }];
-      $('gauge').classList.add('dragging'); $('gauge').setPointerCapture(e.pointerId);
-      render();
-    });
-    $('gauge').addEventListener('pointermove', e => {
-      if (mode !== 'drag') return;
-      const raw = startPos - (e.clientX - startX) / TICK;
-      const over = raw < 0 ? raw : raw > 100 ? raw - 100 : 0;
-      pos = clamp(raw) + over * .3; // élastique au-delà de 0 et 100
-      samples.push({ x: e.clientX, t: e.timeStamp }); samples = samples.filter(s => e.timeStamp - s.t < 90);
-      render();
-    });
-    function release() {
-      if (mode !== 'drag') return;
-      $('gauge').classList.remove('dragging');
-      const a = samples[0], b = samples.at(-1), dt = b.t - a.t;
-      vel = dt > 0 ? -((b.x - a.x) / dt) * 16.67 / TICK : 0; // % par image
-      mode = Math.abs(vel) > .3 && !reduced ? 'glide' : 'spring';
-      userMove = true;
-      target = Math.round(clamp(pos));
-      run();
-    }
-    $('gauge').addEventListener('pointerup', release);
-    $('gauge').addEventListener('pointercancel', release);
-    $('gauge').addEventListener('keydown', e => {
-      const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
-      if (step) { e.preventDefault(); animateTo(percent + step); }
-    });
+    // Toucher la jauge quand on regarde le passé : revenir au présent
+    $('gauge').addEventListener('click', () => { if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' }); });
 
     // ================= Visages =================
     const MOODS = [
@@ -666,7 +660,6 @@
         }
         items.forEach((it, i) => it.el.classList.toggle('active', i === active));
         $('when').textContent = when;
-        if (mode === 'drag' || mode === 'glide') return;
         v = clamp(v);
         if (Math.abs(v - target) > .001 || Math.abs(v - pos) > .01) { target = v; mode = 'spring'; run(); }
       });
@@ -674,6 +667,120 @@
     addEventListener('scroll', onScroll, { passive: true });
     addEventListener('resize', onScroll);
     $('top').onclick = () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+
+    // ================= Bocal : les bonhommes tombent et s'empilent =================
+    const jar = { bodies: [], kind: 'pos', raf: 0, spawnT: [] };
+    const box = $('jarBox');
+    function openJar() {
+      $('jar').showModal();
+      fillJar(jar.kind, true);
+    }
+    $('jarBtn').onclick = openJar;
+    $('jarClose').onclick = () => $('jar').close();
+    $('jar').addEventListener('close', () => { cancelAnimationFrame(jar.raf); jar.raf = 0; jar.spawnT.forEach(clearTimeout); });
+    $('jarPos').onclick = () => fillJar('pos');
+    $('jarNeg').onclick = () => fillJar('neg');
+
+    function fillJar(kind, first) {
+      if (kind === jar.kind && !first) return;
+      jar.kind = kind;
+      $('jarPos').setAttribute('aria-pressed', kind === 'pos');
+      $('jarNeg').setAttribute('aria-pressed', kind === 'neg');
+      $('jar').style.setProperty('--jh', kind === 'pos' ? Math.round(hueAt(85)) : Math.round(hueAt(15))); // vert / bleu
+      hideTip();
+      // les bonhommes précédents s'envolent
+      jar.spawnT.forEach(clearTimeout); jar.spawnT = [];
+      jar.bodies.forEach(b => { b.el.classList.add('out'); b.el.style.transform += ' scale(.2)'; setTimeout(() => b.el.remove(), 380); });
+      jar.bodies = [];
+      const list = events.filter(e => kind === 'pos' ? e.delta > 0 : e.delta < 0);
+      const n = list.length;
+      $('jarCount').textContent = n;
+      $('jarCount').classList.remove('bump'); void $('jarCount').offsetWidth; $('jarCount').classList.add('bump');
+      $('jarText').textContent = n
+        ? (kind === 'pos' ? (n > 1 ? 'moments qui t’ont fait du bien' : 'moment qui t’a fait du bien') : (n > 1 ? 'moments qui t’ont pesé' : 'moment qui t’a pesé'))
+        : (kind === 'pos' ? 'Tes moments positifs viendront remplir ce bocal' : 'Rien ne te pèse ici pour l’instant');
+      // taille selon l'intensité, réduite si le bocal est très plein
+      const W = box.clientWidth, H = box.clientHeight;
+      const shrink = Math.min(1.35, Math.sqrt((W * H * .45) / Math.max(1, n * 80 * 80))); // plus gros s'il y en a peu
+      const items = n ? list : [{ ghost: true, delta: kind === 'pos' ? 5 : -5 }, { ghost: true, delta: kind === 'pos' ? 10 : -10 }, { ghost: true, delta: kind === 'pos' ? 5 : -5 }];
+      [...items].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).forEach((ev, i) => {
+        jar.spawnT.push(setTimeout(() => spawn(ev, shrink, W), 250 + i * Math.max(25, 90 - n)));
+      });
+      if (!jar.raf) jar.raf = requestAnimationFrame(step);
+    }
+    function spawn(ev, shrink, W) {
+      const m = ev.ghost ? (ev.delta > 0 ? MOODS[2] : MOODS[1]) : moodOf(ev);
+      const w = Math.round((Math.abs(ev.delta) >= 15 ? 92 : Math.abs(ev.delta) >= 10 ? 80 : 66) * shrink);
+      const el = document.createElement('div');
+      el.className = 'body' + (ev.ghost ? ' ghost' : '');
+      const f = face(m, Math.random() * 3); f.style.setProperty('--w', w + 'px');
+      el.append(f); box.append(el);
+      const r = w * .47;
+      const b = { el, ev, r, w, x: r + Math.random() * (W - 2 * r), y: -r - Math.random() * 60, vx: (Math.random() - .5) * 3, vy: 2, a: (Math.random() - .5) * .8, held: false };
+      jar.bodies.push(b);
+      if (!ev.ghost) tone(300 + Math.random() * 300, 180, .09, .035);
+      el.onpointerdown = e => grab(b, e);
+    }
+    function step() {
+      const W = box.clientWidth, H = box.clientHeight, bs = jar.bodies;
+      for (const b of bs) {
+        if (b.held) continue;
+        b.vy += .55; b.vx *= .995;
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * .4; }
+        if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .4; }
+        if (b.y > H - b.r) {
+          if (b.vy > 6) tone(140 + Math.random() * 60, 90, .08, Math.min(.05, b.vy / 300)); // petit « bonk » à l'impact
+          b.y = H - b.r; b.vy = -b.vy * .25; b.vx *= .9;
+        }
+      }
+      for (let it = 0; it < 3; it++) for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+        const a = bs[i], c = bs[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || .01, min = a.r + c.r;
+        if (d >= min) continue;
+        const nx = dx / d, ny = dy / d, push = (min - d) / 2;
+        const wa = a.held ? 0 : c.held ? 1 : .5, wc = 1 - wa;
+        a.x -= nx * push * 2 * wa; a.y -= ny * push * 2 * wa; c.x += nx * push * 2 * wc; c.y += ny * push * 2 * wc;
+        const rel = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+        if (rel < 0) { const imp = -rel * .65; if (!a.held) { a.vx -= nx * imp * wa * 2; a.vy -= ny * imp * wa * 2; } if (!c.held) { c.vx += nx * imp * wc * 2; c.vy += ny * imp * wc * 2; } }
+      }
+      for (const b of bs) {
+        b.a = (b.a + b.vx / b.r * .6) * .96; // roule un peu, puis se redresse (le visage reste lisible)
+        b.el.style.transform = `translate(${b.x - b.w / 2}px, ${b.y - b.w * .46}px) rotate(${b.a}rad)`;
+      }
+      jar.raf = requestAnimationFrame(step);
+    }
+    // Toucher : afficher le moment ; glisser : attraper et lancer
+    function grab(b, e) {
+      if (b.ev.ghost) return;
+      e.preventDefault();
+      const r0 = box.getBoundingClientRect();
+      let moved = false, last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      b.held = true; b.el.setPointerCapture(e.pointerId);
+      const f = b.el.querySelector('.face'); f.classList.remove('swap'); void f.offsetWidth; f.classList.add('swap');
+      b.el.onpointermove = ev => {
+        const dt = Math.max(1, ev.timeStamp - last.t);
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) moved = true;
+        b.vx = (ev.clientX - last.x) / dt * 16; b.vy = (ev.clientY - last.y) / dt * 16;
+        b.x = ev.clientX - r0.left; b.y = ev.clientY - r0.top;
+        last = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp };
+        if (moved) hideTip();
+      };
+      b.el.onpointerup = b.el.onpointercancel = () => {
+        b.held = false; b.el.onpointermove = null;
+        if (!moved) { showTip(b); sfx.pick(); }
+      };
+    }
+    let tipT;
+    function showTip(b) {
+      const t = $('jarTip'), ev = b.ev;
+      t.innerHTML = '';
+      t.append(ev.what, Object.assign(document.createElement('small'), { textContent: `${dayLabel(dayKey(ev.at))} · ${hhmm(ev.at)}` }));
+      t.style.left = Math.max(90, Math.min(innerWidth - 90, b.x)) + 'px';
+      t.style.top = (b.y - b.r + box.getBoundingClientRect().top) + 'px';
+      t.classList.add('show');
+      clearTimeout(tipT); tipT = setTimeout(hideTip, 2600);
+    }
+    const hideTip = () => $('jarTip').classList.remove('show');
 
     // ================= Démo : entrées simulées, seulement si l'adresse contient ?demo =================
     if (new URLSearchParams(location.search).has('demo') && !localStorage.getItem('demoSeeded')) {
@@ -695,10 +802,9 @@
     }
 
     // ================= Démarrage =================
-    if (localStorage.getItem('percentDay') !== dk(Date.now())) { // nouveau jour : on repart de neutre
-      percent = clamp(50 + events.filter(e => dk(e.at) === dk(Date.now())).reduce((s, e) => s + e.delta, 0));
-      savePercent();
-    }
+    // Score du jour : on part de 50 et on ajoute les entrées d'aujourd'hui
+    percent = clamp(50 + events.filter(e => dk(e.at) === dk(Date.now())).reduce((s, e) => s + e.delta, 0));
+    savePercent();
     pos = 50; lastInt = 50; render(); // la jauge part de neutre puis glisse vers le score du jour
     setTimeout(() => animateTo(percent), 250);
     renderHistory();
